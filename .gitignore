@@ -1,0 +1,11 @@
+.env
+*.pem
+*.key
+infra/aws/salida_*.env
+node_modules/
+__pycache__/
+.venv/
+*.log
+
+dump.rdb
+*.rdb
