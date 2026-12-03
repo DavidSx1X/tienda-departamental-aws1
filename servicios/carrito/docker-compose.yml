@@ -1,0 +1,40 @@
+# EC2 "carrito" (subred privada) — Redis (carrito y sesiones) + servicio de carrito
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: carrito-redis
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./redis/redis-carrito.conf:/usr/local/etc/redis/redis.conf:ro
+      - redisdata:/data
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build: ./app
+    container_name: carrito-api
+    restart: unless-stopped
+    environment:
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SESION_TTL: ${SESION_TTL:-1800}
+      CARRITO_TTL: ${CARRITO_TTL:-604800}
+      CATALOGO_URL: ${CATALOGO_URL}
+      ORDENES_URL: ${ORDENES_URL}
+      TIMEOUT_MS: ${TIMEOUT_MS:-2000}
+      ROOT_PATH: /api/carrito
+    ports:
+      - "3002:3002"          # el Security Group sólo lo abre al gateway
+    depends_on:
+      redis: { condition: service_healthy }
+
+volumes:
+  redisdata:
