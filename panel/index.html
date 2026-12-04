@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de pruebas y modelado · Tienda Departamental</title>
+<style>
+  :root { --fondo:#f5f6f8; --tarjeta:#fff; --texto:#1d2330; --suave:#5d6577; --borde:#dde1e8;
+          --azul:#2a6fdb; --naranja:#e07b39; --verde:#2f9e5b; --rojo:#d64545; --amarillo:#c99a06; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Segoe UI, Roboto, Arial, sans-serif; background:var(--fondo); color:var(--texto); font-size:15px; }
+  header { background:#1d2330; color:#fff; padding:12px 22px; display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header label { font-size:13px; color:#c9cfdb; }
+  header input { width:260px; padding:6px 8px; border-radius:6px; border:1px solid #4a5366; background:#2b3242; color:#fff; }
+  nav { display:flex; gap:4px; padding:0 22px; background:#fff; border-bottom:1px solid var(--borde); flex-wrap:wrap; }
+  nav button { border:0; background:none; padding:12px 14px; font-size:14px; cursor:pointer; color:var(--suave); border-bottom:3px solid transparent; }
+  nav button.activa { color:var(--texto); border-bottom-color:var(--azul); font-weight:600; }
+  main { padding:20px 22px 60px; max-width:1250px; }
+  section { display:none; } section.activa { display:block; }
+  .tarjeta { background:var(--tarjeta); border:1px solid var(--borde); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  .tarjeta h2 { font-size:16px; margin:0 0 10px; } .tarjeta h3 { font-size:14px; margin:14px 0 6px; }
+  .fila { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+  .fila label { display:flex; flex-direction:column; font-size:12px; color:var(--suave); gap:4px; }
+  input, select { padding:7px 9px; border:1px solid var(--borde); border-radius:6px; font-size:14px; }
+  button.b { background:var(--azul); color:#fff; border:0; border-radius:6px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  button.b.sec { background:#e9edf3; color:var(--texto); } button.b:disabled { opacity:.5; cursor:wait; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--borde); vertical-align:top; }
+  th { background:#f0f2f6; font-weight:600; }
+  code, pre { font-family:Consolas, "Cascadia Mono", monospace; font-size:13px; }
+  pre { background:#0f1420; color:#d7dce6; padding:12px; border-radius:8px; overflow:auto; max-height:520px; white-space:pre; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:14px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:600; }
+  .ok { background:#dff3e6; color:#1d6b3e; } .mal { background:#fbe1e1; color:#9b2c2c; } .aviso { background:#fff3cd; color:#7a5d00; }
+  .HIT { background:#dff3e6; color:#1d6b3e; } .MISS { background:#e3ecfb; color:#1f4e9e; } .BYPASS { background:#fff3cd; color:#7a5d00; }
+  .cmd { display:flex; gap:8px; align-items:center; margin:6px 0; } .cmd code { flex:1; background:#f0f2f6; padding:7px 9px; border-radius:6px; }
+  .nota { color:var(--suave); font-size:13px; }
+  .salud { display:flex; flex-direction:column; gap:6px; } .salud .num { font-size:22px; font-weight:700; }
+  svg text { font-family:Segoe UI, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tienda Departamental · Panel de pruebas y modelado</h1>
+  <label>Gateway (URL base)
+    <input id="base" placeholder="http://IP_GATEWAY">
+  </label>
+  <button class="b sec" onclick="guardarBase()">Usar esta URL</button>
+  <a id="swagger" style="color:#9fc1ff;font-size:13px" target="_blank">Swagger: catálogo</a>
+  <a id="swagger2" style="color:#9fc1ff;font-size:13px" target="_blank">carrito</a>
+  <a id="swagger3" style="color:#9fc1ff;font-size:13px" target="_blank">órdenes</a>
+</header>
+<nav id="nav">
+  <button data-s="estado" class="activa">Estado</button>
+  <button data-s="rendimiento">Prueba de rendimiento</button>
+  <button data-s="fallos">Prueba de fallos</button>
+  <button data-s="concurrencia">Prueba de concurrencia</button>
+  <button data-s="m-pg">Modelo PostgreSQL</button>
+  <button data-s="m-mongo">Modelo MongoDB</button>
+  <button data-s="m-redis">Modelo Redis</button>
+  <button data-s="api">Explorador de API</button>
+</nav>
+<main>
+
+<!-- ===================== ESTADO ===================== -->
+<section id="estado" class="activa">
+  <div class="tarjeta">
+    <h2>Health check de los servicios</h2>
+    <p class="nota">Cada tarjeta consulta <code>/api/&lt;servicio&gt;/health</code> a través del gateway. Un servicio con una dependencia caída responde <b>degradado</b> en lugar de quedarse colgado.</p>
+    <div class="fila"><button class="b" onclick="revisarSalud()">Revisar ahora</button></div>
+    <div class="grid3" id="salud" style="margin-top:14px"></div>
+  </div>
+  <div class="tarjeta">
+    <h2>Antes de la demostración</h2>
+    <p class="nota">En CloudShell (los comandos solo leen la IP pública de CloudShell; no muestran contraseñas):</p>
+    <div class="cmd"><code>source ~/tienda-departamental/infra/aws/salida_*.env; aws ec2 authorize-security-group-ingress --group-id $SG_GW --protocol tcp --port 22 --cidr $(curl -s checkip.amazonaws.com)/32</code><button class="b sec" onclick="copiar(this)">Copiar</button></div>
+    <div class="cmd"><code>~/tienda-departamental/pruebas/reiniciar_datos.sh</code><button class="b sec" onclick="copiar(this)">Copiar</button></div>
+    <p class="nota">Al terminar el proyecto (no antes de presentar): <code>./infra/aws/99_borrar_infra.sh infra/aws/salida_&lt;fecha&gt;.env</code></p>
+  </div>
+</section>
+
+<!-- ===================== RENDIMIENTO ===================== -->
+<section id="rendimiento">
+  <div class="tarjeta">
+    <h2>Prueba de rendimiento: catálogo con caché vs. sin caché</h2>
+    <p class="nota">Se envían N peticiones secuenciales al mismo endpoint. <b>Con caché</b>: Redis encendido (X-Cache = HIT). <b>Sin caché</b>: apaga el Redis de caché en CloudShell y vuelve a medir (X-Cache = BYPASS, la consulta va directo a MongoDB). Los tiempos se miden desde esta computadora, así que incluyen la latencia de internet.</p>
+    <div class="fila">
+      <label>Endpoint
+        <select id="r-ruta">
+          <option value="/api/catalogo/productos?categoria=linea-blanca&precio_max=16000">Listado: línea blanca ≤ $16,000</option>
+          <option value="/api/catalogo/productos/REF-LG-GT32">Detalle: REF-LG-GT32</option>
+          <option value="/api/catalogo/productos?categoria=electronica">Listado: electrónica</option>
+        </select></label>
+      <label>Peticiones <input id="r-n" type="number" value="100" min="1" max="1000" style="width:90px"></label>
+      <label>Escenario
+        <select id="r-etq"><option>Con caché (Redis)</option><option>Sin caché (MongoDB)</option></select></label>
+      <button class="b" id="r-btn" onclick="correrRendimiento()">Ejecutar</button>
+      <button class="b sec" onclick="resultadosR=[];pintarRendimiento()">Limpiar</button>
+    </div>
+    <h3>Comandos para el escenario sin caché (CloudShell)</h3>
+    <div class="cmd"><code>ssh catalogo 'docker stop catalogo-redis-cache'</code><button class="b sec" onclick="copiar(this)">Copiar</button></div>
+    <div class="cmd"><code>ssh catalogo 'docker start catalogo-redis-cache'</code><button class="b sec" onclick="copiar(this)">Copiar</button></div>
+    <p class="nota">Versión automática (mide ambos escenarios y guarda JSON, CSV, Markdown y gráfica): <code>python3 ~/tienda-departamental/pruebas/rendimiento_cache.py --controlar-redis</code></p>
+    <div id="r-estado" class="nota"></div>
+  </div>
+  <div class="tarjeta"><h2>Resultados</h2><div id="r-tabla"><p class="nota">Aún no hay mediciones.</p></div><div id="r-graf"></div><div id="r-conc"></div></div>
+</section>
+
+<!-- ===================== FALLOS ===================== -->
+<section id="fallos">
+  <div class="tarjeta">
+    <h2>Prueba de fallos: apagar y recuperar el Redis de caché</h2>
+    <p class="nota">1) Inicia el monitoreo. 2) En CloudShell apaga Redis. 3) Observa el cambio a <b>degradado</b> y <b>BYPASS</b> sin errores 5xx. 4) Enciende Redis y observa la recuperación (MISS y luego HIT). El monitoreo consulta cada segundo el health del catálogo y el detalle de un producto.</p>
+    <div class="cmd"><code>ssh catalogo 'docker stop catalogo-redis-cache'</code><button class="b sec" onclick="copiar(this)">Copiar</button></div>
+    <div class="cmd"><code>ssh catalogo 'docker start catalogo-redis-cache'</code><button class="b sec" onclick="copiar(this)">Copiar</button></div>
+    <div class="fila" style="margin-top:8px">
+      <label>Producto a consultar <input id="f-sku" value="LAP-LEN-IP3"></label>
+      <label>Duración máxima (s) <input id="f-dur" type="number" value="120" style="width:90px"></label>
+      <button class="b" id="f-btn" onclick="monitorear()">Iniciar monitoreo</button>
+      <button class="b sec" onclick="detener=true">Detener</button>
+    </div>
+    <div id="f-resumen" style="margin-top:10px"></div>
+  </div>
+  <div class="tarjeta"><h2>Línea de tiempo</h2>
+    <table><thead><tr><th>Hora</th><th>Health catálogo</th><th>redis_cache</th><th>Detalle HTTP</th><th>X-Cache</th><th>Tiempo (ms)</th></tr></thead><tbody id="f-tabla"></tbody></table>
+  </div>
+</section>
+
+<!-- ===================== CONCURRENCIA ===================== -->
+<section id="concurrencia">
+  <div class="tarjeta">
+    <h2>Prueba de concurrencia: dos compras simultáneas del último artículo</h2>
+    <p class="nota">Dos clientes piden al mismo tiempo todas las piezas que quedan del SKU. Lo correcto: una compra <b>201</b>, la otra <b>409 SIN_EXISTENCIAS</b>, inventario final <b>0</b> y una sola orden nueva. Tras <code>reiniciar_datos.sh</code>, SAR-TFL-24 tiene 1 pieza.</p>
+    <div class="fila">
+      <label>SKU <input id="c-sku" value="SAR-TFL-24"></label>
+      <label>Cliente A <input id="c-a" type="number" value="1" style="width:80px"></label>
+      <label>Cliente B <input id="c-b" type="number" value="2" style="width:80px"></label>
+      <label>Reabastecer antes <input id="c-re" type="number" value="0" min="0" style="width:90px"></label>
+      <button class="b" id="c-btn" onclick="correrConcurrencia()">Ejecutar</button>
+    </div>
+    <p class="nota">Versión a nivel base de datos (transacción abierta 3 s; la segunda compra espera el candado de la fila): <code>~/tienda-departamental/pruebas/prueba_concurrencia_bd.sh</code></p>
+  </div>
+  <div class="tarjeta"><h2>Resultado</h2><div id="c-res"><p class="nota">Sin ejecutar.</p></div></div>
+  <div class="tarjeta"><h2>Por qué el inventario nunca queda negativo</h2>
+    <ol>
+      <li><b>Descuento condicional y atómico.</b> <code>confirmar_compra()</code> descuenta con <code>UPDATE inventario SET existencias = existencias - n WHERE sku = $1 AND existencias &gt;= n</code>. La verificación y el descuento son una sola sentencia; no hay un <code>SELECT</code> previo cuya respuesta pueda quedar vieja.</li>
+      <li><b>Candado de fila.</b> El <code>UPDATE</code> toma un candado exclusivo sobre la fila del SKU. La segunda transacción que intenta actualizar la misma fila espera a que la primera confirme o se deshaga.</li>
+      <li><b>Reevaluación en READ COMMITTED.</b> Cuando la primera confirma, PostgreSQL vuelve a evaluar el <code>WHERE</code> de la segunda con el valor ya confirmado (0). La condición <code>existencias &gt;= n</code> deja de cumplirse, el <code>UPDATE</code> afecta 0 filas y la función lanza <code>SIN_EXISTENCIAS</code> (SQLSTATE P0001), que la API traduce a <b>409</b>.</li>
+      <li><b>Todo o nada.</b> La orden, sus renglones y el movimiento de inventario se escriben en la misma transacción; con la excepción, PostgreSQL deshace todo (no quedan órdenes huérfanas).</li>
+      <li><b>Red de seguridad.</b> <code>CHECK (existencias &gt;= 0)</code> en la tabla impide un valor negativo aunque la aplicación tuviera un error. Los SKU se procesan en orden alfabético para evitar interbloqueos.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ===================== MODELO POSTGRESQL ===================== -->
+<section id="m-pg">
+  <div class="tarjeta"><h2>Esquema relacional (PostgreSQL 16 · esquema <code>tienda</code>)</h2>
+    <div id="er"></div>
+    <p class="nota">El SKU es el identificador común con el catálogo, pero no hay llave foránea entre bases de datos: cada servicio es dueño de sus datos y se comunican por API.</p>
+  </div>
+  <div class="tarjeta"><h2>Reglas e índices</h2>
+    <table><thead><tr><th>Objeto</th><th>Regla</th><th>Para qué</th></tr></thead><tbody>
+      <tr><td>inventario</td><td><code>CHECK (existencias &gt;= 0)</code></td><td>Nunca inventario negativo</td></tr>
+      <tr><td>ordenes</td><td><code>UNIQUE (clave_idempotencia)</code></td><td>Un reintento no crea dos órdenes</td></tr>
+      <tr><td>ordenes</td><td><code>CHECK (estado IN ('CONFIRMADA','CANCELADA','ENTREGADA'))</code></td><td>Estados válidos</td></tr>
+      <tr><td>orden_detalle</td><td><code>subtotal GENERATED ALWAYS AS (cantidad * precio_unitario) STORED</code></td><td>Subtotal siempre consistente</td></tr>
+      <tr><td>orden_detalle</td><td>nombre y precio copiados al comprar</td><td>El historial muestra lo que realmente se pagó</td></tr>
+      <tr><td>movimientos_inventario</td><td><code>CHECK (tipo &lt;&gt; 'SALIDA' OR orden_id IS NOT NULL)</code></td><td>Toda salida se liga a una orden</td></tr>
+      <tr><td>ix_ordenes_cliente_fecha</td><td><code>(cliente_id, fecha DESC)</code></td><td>Historial de compras</td></tr>
+      <tr><td>ix_detalle_sku</td><td><code>(sku)</code></td><td>Recomendaciones "también compraron"</td></tr>
+      <tr><td>ix_inventario_bajo</td><td>índice parcial <code>WHERE existencias &lt;= stock_minimo</code></td><td>Productos por reabastecer</td></tr>
+      <tr><td>clientes</td><td><code>UNIQUE (email)</code>, contraseña con bcrypt</td><td>Autenticación sin texto plano</td></tr>
+    </tbody></table>
+  </div>
+  <div class="tarjeta"><h2>Archivos fuente</h2>
+    <div class="fila"><button class="b sec" onclick="verArchivo('pg_esquema','pg-src')">01_esquema.sql</button><button class="b sec" onclick="verArchivo('pg_funcion','pg-src')">02_funcion_compra.sql</button><button class="b sec" onclick="verArchivo('pg_semilla','pg-src')">03_datos_semilla.sql</button></div>
+    <div id="pg-src"></div>
+  </div>
+</section>
+
+<!-- ===================== MODELO MONGODB ===================== -->
+<section id="m-mongo">
+  <div class="tarjeta"><h2>Colecciones de MongoDB 7 (base <code>catalogo</code>)</h2>
+    <div class="grid3">
+      <div><h3>categorias</h3><p class="nota">Árbol con patrón de ancestros.</p><p>Obligatorios: <code>_id</code> (slug), <code>nombre</code>, <code>ancestros</code>. <code>additionalProperties: false</code>.</p></div>
+      <div><h3>productos</h3><p class="nota">Atributos variables por tipo + patrón subset.</p><p>Obligatorios: <code>sku, nombre, tipo, categoria, precio (decimal), atributos, activo, creado_en, actualizado_en</code>. Guarda <code>calificacion</code> (promedio, total) y hasta 3 <code>resenas_recientes</code>.</p></div>
+      <div><h3>resenas</h3><p class="nota">Colección aparte, referenciada por <code>producto_sku</code>.</p><p>Obligatorios: <code>producto_sku, cliente_id, autor, calificacion (1–5), comentario, fecha</code>. <code>additionalProperties: false</code>.</p></div>
+    </div>
+  </div>
+  <div class="tarjeta"><h2>Regla <code>anyOf</code> de <code>productos.atributos</code> según el tipo</h2>
+    <table><thead><tr><th>tipo</th><th>atributos obligatorios</th><th>Ejemplo</th></tr></thead><tbody>
+      <tr><td>linea_blanca</td><td>capacidad, eficiencia_energetica, voltaje</td><td>REF-LG-GT32, LAV-WHR-8MWTW</td></tr>
+      <tr><td>ropa</td><td>talla, color, material, genero</td><td>CAM-OXF-AZM</td></tr>
+      <tr><td>calzado</td><td>talla_mx, color, genero</td><td>TEN-NIK-REV7</td></tr>
+      <tr><td>electronica</td><td>garantia_meses</td><td>TV-SAM-55CU, LAP-LEN-IP3</td></tr>
+      <tr><td>cualquier otro</td><td>solo que <code>atributos</code> sea objeto</td><td>SAR-TFL-24 (hogar)</td></tr>
+    </tbody></table>
+  </div>
+  <div class="tarjeta"><h2>Índices</h2>
+    <table><thead><tr><th>Índice</th><th>Campos</th><th>Consulta que respalda</th></tr></thead><tbody>
+      <tr><td>ux_sku</td><td><code>{sku: 1}</code> único</td><td>GET /productos/{sku}</td></tr>
+      <tr><td>ix_categoria_precio</td><td><code>{"categoria.ruta": 1, precio: 1}</code> parcial activo</td><td>Filtro por categoría y rango de precio</td></tr>
+      <tr><td>ix_precio</td><td><code>{precio: 1}</code> parcial activo</td><td>Filtro solo por precio</td></tr>
+      <tr><td>tx_busqueda</td><td>texto en nombre (10), marca (5), descripción (1)</td><td>Búsqueda <code>q</code></td></tr>
+      <tr><td>ix_producto_fecha</td><td><code>{producto_sku: 1, fecha: -1}</code></td><td>Reseñas paginadas</td></tr>
+      <tr><td>ux_una_resena_por_cliente</td><td><code>{producto_sku: 1, cliente_id: 1}</code> único</td><td>Una reseña por cliente y producto</td></tr>
+      <tr><td>ix_ancestros</td><td><code>{ancestros: 1}</code></td><td>Subcategorías de una categoría</td></tr>
+    </tbody></table>
+  </div>
+  <div class="tarjeta"><h2>Documentos reales (consultados en vivo a la API)</h2>
+    <div class="fila"><button class="b sec" onclick="docVivo('/api/catalogo/productos/REF-LG-GT32','mg-vivo')">Refrigerador REF-LG-GT32</button><button class="b sec" onclick="docVivo('/api/catalogo/productos/CAM-OXF-AZM','mg-vivo')">Camisa CAM-OXF-AZM</button><button class="b sec" onclick="docVivo('/api/catalogo/productos/TV-SAM-55CU/resenas','mg-vivo')">Reseñas TV-SAM-55CU</button><button class="b sec" onclick="verArchivo('mongo_colecciones','mg-vivo')">01_colecciones.js ($jsonSchema)</button></div>
+    <div id="mg-vivo"></div>
+  </div>
+</section>
+
+<!-- ===================== MODELO REDIS ===================== -->
+<section id="m-redis">
+  <div class="tarjeta"><h2>Redis del carrito (EC2 carrito, AOF activado)</h2>
+    <table><thead><tr><th>Llave</th><th>Tipo</th><th>Contenido</th><th>TTL</th><th>Cuándo cambia</th></tr></thead><tbody>
+      <tr><td><code>sesion:{token}</code></td><td>HASH</td><td>cliente_id, email, creada_en</td><td>1800 s (30 min), deslizante</td><td>Se renueva en cada petición; se borra al cerrar sesión</td></tr>
+      <tr><td><code>carrito:{cliente_id}</code></td><td>HASH</td><td>campo = SKU, valor = cantidad</td><td>604800 s (7 días)</td><td>HSET al agregar o cambiar, HDEL al quitar; se borra tras el checkout</td></tr>
+      <tr><td><code>checkout:lock:{cliente_id}</code></td><td>STRING</td><td>token de la sesión</td><td>30 s (<code>SET NX EX</code>)</td><td>Evita confirmar dos veces el mismo carrito</td></tr>
+    </tbody></table>
+  </div>
+  <div class="tarjeta"><h2>Redis de caché del catálogo (EC2 catálogo, patrón cache-aside)</h2>
+    <table><thead><tr><th>Llave</th><th>Contenido</th><th>TTL</th><th>Invalidación</th></tr></thead><tbody>
+      <tr><td><code>cat:v1:producto:{sku}</code></td><td>Detalle del producto (sin existencias)</td><td>600 s</td><td><code>DEL</code> al actualizar o dar de baja</td></tr>
+      <tr><td><code>cat:v1:lista:{version}:{hash}</code></td><td>Resultado de un listado filtrado</td><td>120 s</td><td><code>INCR cat:v1:listas:version</code>: las llaves viejas dejan de usarse y expiran</td></tr>
+      <tr><td><code>cat:v1:resenas:{sku}:p1</code></td><td>Primera página de reseñas</td><td>300 s</td><td><code>DEL</code> al registrar una reseña</td></tr>
+      <tr><td><code>cat:v1:listas:version</code></td><td>Contador de versión de listados</td><td>sin TTL</td><td>Se incrementa en altas y cambios</td></tr>
+    </tbody></table>
+    <p class="nota">Las existencias no se cachean: el detalle siempre las pide en vivo al servicio de órdenes. Si Redis no responde (timeout de 0.3 s), el servicio responde desde MongoDB con <code>X-Cache: BYPASS</code>.</p>
+  </div>
+  <div class="tarjeta"><h2>Archivos fuente</h2>
+    <div class="fila"><button class="b sec" onclick="verArchivo('redis_claves','rd-src')">estructura_claves.redis</button><button class="b sec" onclick="verArchivo('redis_cache_conf','rd-src')">redis-cache.conf</button><button class="b sec" onclick="verArchivo('redis_carrito_conf','rd-src')">redis-carrito.conf</button></div>
+    <div id="rd-src"></div>
+    <p class="nota">Para ver las llaves reales del carrito en AWS: <code>~/tienda-departamental/pruebas/ver_redis_carrito.sh 2</code></p>
+  </div>
+</section>
+
+<!-- ===================== API ===================== -->
+<section id="api">
+  <div class="tarjeta"><h2>Explorador rápido de la API</h2>
+    <div class="fila">
+      <label>Método <select id="a-met"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></label>
+      <label style="flex:1">Ruta <input id="a-ruta" value="/api/catalogo/productos?categoria=linea-blanca" style="width:100%"></label>
+      <label>Token Bearer (opcional) <input id="a-tok" style="width:200px"></label>
+      <button class="b" onclick="enviarApi()">Enviar</button>
+    </div>
+    <label class="nota" style="display:block;margin-top:8px">Cuerpo JSON (POST/PUT/PATCH)</label>
+    <textarea id="a-body" rows="5" style="width:100%;font-family:Consolas,monospace" placeholder='{"email":"jorge.ramirez@correo.mx","password":"..."}'></textarea>
+    <div class="fila" style="margin-top:8px">
+      <button class="b sec" onclick="atajo('GET','/api/ordenes/inventario')">Inventario</button>
+      <button class="b sec" onclick="atajo('GET','/api/ordenes/clientes/1/ordenes')">Historial cliente 1</button>
+      <button class="b sec" onclick="atajo('GET','/api/ordenes/productos/TV-SAM-55CU/recomendaciones')">Recomendaciones TV</button>
+      <button class="b sec" onclick="atajo('GET','/api/catalogo/categorias')">Categorías</button>
+    </div>
+    <div id="a-res" style="margin-top:12px"></div>
+  </div>
+</section>
+</main>
+
+<script>
+// ---------- configuración ----------
+let BASE = "";
+function guardaLocal(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function leeLocal(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+async function iniciar() {
+  let cfg = {};
+  try { cfg = await (await fetch('/config')).json(); } catch (e) {}
+  BASE = leeLocal('tienda_base') || cfg.base_url || '';
+  document.getElementById('base').value = BASE;
+  enlacesSwagger();
+  revisarSalud();
+  dibujarER();
+}
+function guardarBase() {
+  BASE = document.getElementById('base').value.trim().replace(/\/$/, '');
+  guardaLocal('tienda_base', BASE); enlacesSwagger(); revisarSalud();
+}
+function enlacesSwagger() {
+  document.getElementById('swagger').href = BASE + '/api/catalogo/docs';
+  document.getElementById('swagger2').href = BASE + '/api/carrito/docs';
+  document.getElementById('swagger3').href = BASE + '/api/ordenes/docs';
+}
+const H = () => ({ 'Content-Type': 'application/json', 'X-Base-Url': BASE });
+async function api(metodo, ruta, cuerpo, token) {
+  const h = H(); if (token) h['Authorization'] = 'Bearer ' + token;
+  const r = await fetch('/proxy' + ruta, { method: metodo, headers: h, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  return r.json();
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pill = (txt, clase) => `<span class="pill ${clase}">${esc(txt)}</span>`;
+const pillHttp = s => pill(s || 'sin conexión', s >= 200 && s < 300 ? 'ok' : (s >= 400 && s < 500 ? 'aviso' : 'mal'));
+function copiar(btn) {
+  const t = btn.parentElement.querySelector('code').innerText;
+  try { navigator.clipboard.writeText(t); btn.innerText = 'Copiado'; setTimeout(() => btn.innerText = 'Copiar', 1200); } catch (e) {}
+}
+document.getElementById('nav').addEventListener('click', e => {
+  if (!e.target.dataset.s) return;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('activa', b === e.target));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('activa', s.id === e.target.dataset.s));
+});
+
+// ---------- estado ----------
+async function revisarSalud() {
+  const cont = document.getElementById('salud'); cont.innerHTML = '';
+  for (const s of ['catalogo', 'carrito', 'ordenes']) {
+    const d = document.createElement('div'); d.className = 'tarjeta salud'; d.innerHTML = `<b>${s}</b><span class="nota">consultando…</span>`; cont.appendChild(d);
+    const r = await api('GET', `/api/${s}/health`);
+    const st = r.body && r.body.status;
+    const deps = r.body && r.body.dependencias ? Object.entries(r.body.dependencias).map(([k, v]) => `${k}: ${esc(v)}`).join('<br>') : esc(JSON.stringify(r.body));
+    d.innerHTML = `<b>${s}</b><span class="num">${pill(st || 'sin respuesta', st === 'ok' ? 'ok' : (st === 'degradado' ? 'aviso' : 'mal'))}</span>
+      <span class="nota">HTTP ${r.status} · ${r.ms} ms</span><span style="font-size:13px">${deps}</span>`;
+  }
+}
+
+// ---------- rendimiento ----------
+let resultadosR = [];
+async function correrRendimiento() {
+  const btn = document.getElementById('r-btn'); btn.disabled = true;
+  const n = +document.getElementById('r-n').value, etiqueta = document.getElementById('r-etq').value;
+  document.getElementById('r-estado').innerText = `Midiendo ${n} peticiones (${etiqueta})…`;
+  try {
+    const r = await (await fetch('/prueba/rendimiento', { method: 'POST', headers: H(),
+      body: JSON.stringify({ ruta: document.getElementById('r-ruta').value, n, etiqueta }) })).json();
+    resultadosR.push(r);
+    const esperado = etiqueta.startsWith('Con') ? 'HIT' : 'BYPASS';
+    const obtenido = Object.keys(r.x_cache || {});
+    document.getElementById('r-estado').innerHTML = obtenido.includes(esperado) ? 'Listo.' :
+      pill(`Atención: se esperaba X-Cache ${esperado} y se obtuvo ${obtenido.join(', ')}. Revisa si Redis está encendido o apagado.`, 'aviso');
+  } catch (e) { document.getElementById('r-estado').innerText = 'Error: ' + e; }
+  btn.disabled = false; pintarRendimiento();
+}
+function pintarRendimiento() {
+  const t = document.getElementById('r-tabla'), g = document.getElementById('r-graf'), c = document.getElementById('r-conc');
+  if (!resultadosR.length) { t.innerHTML = '<p class="nota">Aún no hay mediciones.</p>'; g.innerHTML = c.innerHTML = ''; return; }
+  t.innerHTML = `<table><thead><tr><th>Escenario</th><th>N</th><th>Promedio</th><th>Mediana</th><th>Mín</th><th>Máx</th><th>p95</th><th>X-Cache</th><th>HTTP</th></tr></thead><tbody>` +
+    resultadosR.map(r => `<tr><td>${esc(r.etiqueta)}</td><td>${r.peticiones}</td><td>${r.promedio_ms} ms</td><td>${r.mediana_ms} ms</td><td>${r.min_ms} ms</td><td>${r.max_ms} ms</td><td>${r.p95_ms} ms</td>
+      <td>${Object.entries(r.x_cache).map(([k, v]) => pill(k + ' ' + v, k)).join(' ')}</td><td>${Object.entries(r.codigos_http).map(([k, v]) => k + ' ×' + v).join(', ')}</td></tr>`).join('') + '</tbody></table>';
+  // gráfica de barras: promedio y p95 por escenario
+  const colores = ['#2a6fdb', '#e07b39', '#2f9e5b', '#9b59b6'];
+  const max = Math.max(...resultadosR.flatMap(r => [r.promedio_ms, r.p95_ms])) || 1;
+  const W = 700, Hh = 280, izq = 60, abajo = 230, metr = [['promedio_ms', 'Promedio'], ['p95_ms', 'p95']];
+  const grupo = (W - izq - 30) / metr.length, barra = grupo / (resultadosR.length + 1);
+  let s = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="max-width:${W}px"><line x1="${izq}" y1="${abajo}" x2="${W - 10}" y2="${abajo}" stroke="#333"/>`;
+  for (let i = 0; i <= 4; i++) { const y = abajo - (abajo - 30) * i / 4; s += `<text x="${izq - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#666">${(max * i / 4).toFixed(max < 10 ? 1 : 0)}</text><line x1="${izq}" y1="${y}" x2="${W - 10}" y2="${y}" stroke="#eee"/>`; }
+  metr.forEach(([m, nom], gi) => {
+    const x0 = izq + 20 + gi * grupo;
+    s += `<text x="${x0 + barra * resultadosR.length / 2}" y="${abajo + 18}" text-anchor="middle" font-size="13">${nom} (ms)</text>`;
+    resultadosR.forEach((r, ri) => { const h = (abajo - 30) * r[m] / max, x = x0 + ri * barra;
+      s += `<rect x="${x}" y="${abajo - h}" width="${barra - 6}" height="${h}" fill="${colores[ri % 4]}"/><text x="${x + (barra - 6) / 2}" y="${abajo - h - 4}" text-anchor="middle" font-size="12">${r[m]}</text>`; });
+  });
+  resultadosR.forEach((r, ri) => { s += `<rect x="${izq + ri * 210}" y="${Hh - 22}" width="12" height="12" fill="${colores[ri % 4]}"/><text x="${izq + ri * 210 + 18}" y="${Hh - 12}" font-size="12">${esc(r.etiqueta)}</text>`; });
+  g.innerHTML = s + '</svg>';
+  const con = resultadosR.find(r => r.etiqueta.startsWith('Con')), sin = resultadosR.find(r => r.etiqueta.startsWith('Sin'));
+  c.innerHTML = con && sin ? `<p><b>Relación de promedios:</b> sin caché / con caché = ${(sin.promedio_ms / con.promedio_ms).toFixed(2)}× · diferencia de ${(sin.promedio_ms - con.promedio_ms).toFixed(1)} ms por petición en promedio y ${(sin.p95_ms - con.p95_ms).toFixed(1)} ms en p95.</p>` : '<p class="nota">Ejecuta los dos escenarios para ver la comparación.</p>';
+}
+
+// ---------- fallos ----------
+let detener = false;
+async function monitorear() {
+  detener = false; const btn = document.getElementById('f-btn'); btn.disabled = true;
+  const tb = document.getElementById('f-tabla'); tb.innerHTML = '';
+  const sku = document.getElementById('f-sku').value.trim(), fin = Date.now() + 1000 * +document.getElementById('f-dur').value;
+  const visto = { degradado: false, bypass: false, recupero: false, errores5xx: 0 };
+  while (!detener && Date.now() < fin) {
+    const t0 = Date.now();
+    const [h, d] = await Promise.all([api('GET', '/api/catalogo/health'), api('GET', `/api/catalogo/productos/${encodeURIComponent(sku)}`)]);
+    const st = h.body && h.body.status, rc = h.body && h.body.dependencias ? h.body.dependencias.redis_cache : '-';
+    if (st === 'degradado') visto.degradado = true;
+    if (d.x_cache === 'BYPASS') visto.bypass = true;
+    if (visto.bypass && d.x_cache === 'HIT') visto.recupero = true;
+    if (d.status >= 500 || d.status === 0) visto.errores5xx++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${new Date().toLocaleTimeString()}</td><td>${pill(st || 'sin respuesta', st === 'ok' ? 'ok' : st === 'degradado' ? 'aviso' : 'mal')}</td><td>${esc(rc)}</td><td>${pillHttp(d.status)}</td><td>${d.x_cache ? pill(d.x_cache, d.x_cache) : '-'}</td><td>${d.ms}</td>`;
+    tb.prepend(tr);
+    document.getElementById('f-resumen').innerHTML =
+      `${pill('Degradado detectado', visto.degradado ? 'ok' : 'aviso')} ${pill('BYPASS sin caída', visto.bypass ? 'ok' : 'aviso')} ${pill('Recuperación (HIT)', visto.recupero ? 'ok' : 'aviso')} ${pill('Errores 5xx: ' + visto.errores5xx, visto.errores5xx ? 'mal' : 'ok')}`;
+    await new Promise(r => setTimeout(r, Math.max(0, 1000 - (Date.now() - t0))));
+  }
+  btn.disabled = false;
+}
+
+// ---------- concurrencia ----------
+async function correrConcurrencia() {
+  const btn = document.getElementById('c-btn'); btn.disabled = true;
+  const out = document.getElementById('c-res'); out.innerHTML = '<p class="nota">Enviando las dos compras al mismo tiempo…</p>';
+  try {
+    const r = await (await fetch('/prueba/concurrencia', { method: 'POST', headers: H(), body: JSON.stringify({
+      sku: document.getElementById('c-sku').value.trim(), clientes: [+document.getElementById('c-a').value, +document.getElementById('c-b').value],
+      reabastecer: +document.getElementById('c-re').value }) })).json();
+    if (r.error) { out.innerHTML = pill(r.error, 'mal'); }
+    else {
+      out.innerHTML = `<p>Existencias iniciales: <b>${r.existencias_iniciales}</b> · Las compras salieron con <b>${r.diferencia_envio_ms} ms</b> de diferencia.</p>
+      <table><thead><tr><th>Cliente</th><th>Pide</th><th>HTTP</th><th>Respuesta</th><th>Tiempo</th></tr></thead><tbody>` +
+      r.compras.map(c => `<tr><td>${c.cliente_id}</td><td>${c.cantidad}</td><td>${pillHttp(c.http)}</td><td>${c.http === 201 ? 'Orden ' + c.respuesta.orden_id + ' ' + esc(c.respuesta.estado) : esc((c.respuesta.error || {}).codigo || JSON.stringify(c.respuesta))}</td><td>${c.ms} ms</td></tr>`).join('') +
+      `</tbody></table><p>Existencias finales: <b>${r.existencias_finales}</b> · Órdenes nuevas: <b>${r.ordenes_nuevas}</b></p>
+      <p>${r.correcto ? pill('CORRECTO: una compra confirmada, la otra rechazada con 409 y el inventario en 0', 'ok') : pill('REVISAR: el resultado no es el esperado', 'mal')}</p>`;
+    }
+  } catch (e) { out.innerHTML = pill('Error: ' + e, 'mal'); }
+  btn.disabled = false;
+}
+
+// ---------- modelado ----------
+async function verArchivo(id, destino) {
+  const r = await (await fetch('/archivo?id=' + id)).json();
+  document.getElementById(destino).innerHTML = `<h3>${esc(r.ruta || id)}</h3><pre>${esc(r.contenido || r.error)}</pre>`;
+}
+async function docVivo(ruta, destino) {
+  const r = await api('GET', ruta);
+  document.getElementById(destino).innerHTML = `<h3>GET ${esc(ruta)} · HTTP ${r.status}${r.x_cache ? ' · X-Cache ' + r.x_cache : ''}</h3><pre>${esc(JSON.stringify(r.body, null, 2))}</pre>`;
+}
+function dibujarER() {
+  const T = [
+    { n: 'clientes', x: 20, y: 20, c: [['cliente_id', 'PK'], ['nombre', ''], ['email', 'UQ'], ['password_hash', 'bcrypt'], ['telefono', ''], ['creado_en', '']] },
+    { n: 'ordenes', x: 330, y: 20, c: [['orden_id', 'PK'], ['cliente_id', 'FK'], ['fecha', ''], ['estado', 'CHECK'], ['total', ''], ['clave_idempotencia', 'UQ']] },
+    { n: 'orden_detalle', x: 650, y: 20, c: [['orden_id', 'PK, FK'], ['renglon', 'PK'], ['sku', 'FK'], ['nombre_producto', 'snapshot'], ['cantidad', '> 0'], ['precio_unitario', 'snapshot'], ['subtotal', 'generado']] },
+    { n: 'inventario', x: 650, y: 300, c: [['sku', 'PK'], ['existencias', 'CHECK ≥ 0'], ['stock_minimo', ''], ['actualizado_en', '']] },
+    { n: 'movimientos_inventario', x: 330, y: 300, c: [['movimiento_id', 'PK'], ['sku', 'FK'], ['tipo', 'CHECK'], ['cantidad', '> 0'], ['orden_id', 'FK'], ['fecha', '']] },
+  ];
+  const AN = 240, FI = 22, CAB = 28, alto = t => CAB + t.c.length * FI;
+  const pos = Object.fromEntries(T.map(t => [t.n, t]));
+  let s = `<svg viewBox="0 0 910 470" width="100%" style="max-width:940px">
+  <defs><marker id="m" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>`;
+  const rel = [['clientes', 'ordenes', 'r', 'l', '1 : N'], ['ordenes', 'orden_detalle', 'r', 'l', '1 : N'], ['inventario', 'orden_detalle', 't', 'b', '1 : N'],
+               ['inventario', 'movimientos_inventario', 'l', 'r', '1 : N'], ['ordenes', 'movimientos_inventario', 'b', 't', '1 : N']];
+  const pto = (t, lado) => lado === 'r' ? [t.x + AN, t.y + CAB + FI] : lado === 'l' ? [t.x, t.y + CAB + FI] : lado === 't' ? [t.x + AN / 2, t.y] : [t.x + AN / 2, t.y + alto(t)];
+  rel.forEach(([a, b, la, lb, et]) => { const [x1, y1] = pto(pos[a], la), [x2, y2] = pto(pos[b], lb);
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/><text x="${(x1 + x2) / 2 + (x1 === x2 ? 8 : 0)}" y="${(y1 + y2) / 2 - 6}" font-size="11" fill="#555" text-anchor="${x1 === x2 ? 'start' : 'middle'}">${et}</text>`; });
+  T.forEach(t => {
+    s += `<rect x="${t.x}" y="${t.y}" width="${AN}" height="${alto(t)}" rx="6" fill="#fff" stroke="#2a6fdb" stroke-width="1.5"/>
+      <rect x="${t.x}" y="${t.y}" width="${AN}" height="${CAB}" rx="6" fill="#2a6fdb"/><text x="${t.x + 10}" y="${t.y + 19}" fill="#fff" font-size="14" font-weight="600">${t.n}</text>`;
+    t.c.forEach(([col, tag], i) => { const y = t.y + CAB + i * FI + 16;
+      s += `<text x="${t.x + 10}" y="${y}" font-size="13" ${tag.includes('PK') ? 'font-weight="700"' : ''}>${col}</text><text x="${t.x + AN - 8}" y="${y}" font-size="11" fill="#7a8396" text-anchor="end">${tag}</text>`; });
+  });
+  document.getElementById('er').innerHTML = s + '</svg>';
+}
+
+// ---------- explorador ----------
+function atajo(m, r) { document.getElementById('a-met').value = m; document.getElementById('a-ruta').value = r; enviarApi(); }
+async function enviarApi() {
+  const m = document.getElementById('a-met').value, ruta = document.getElementById('a-ruta').value.trim();
+  let cuerpo; const txt = document.getElementById('a-body').value.trim();
+  if (txt && m !== 'GET' && m !== 'DELETE') { try { cuerpo = JSON.parse(txt); } catch (e) { document.getElementById('a-res').innerHTML = pill('El cuerpo no es JSON válido', 'mal'); return; } }
+  const r = await api(m, ruta, cuerpo, document.getElementById('a-tok').value.trim());
+  document.getElementById('a-res').innerHTML = `<p>${pillHttp(r.status)} · ${r.ms} ms ${r.x_cache ? '· X-Cache ' + pill(r.x_cache, r.x_cache) : ''}</p><pre>${esc(typeof r.body === 'string' ? r.body : JSON.stringify(r.body, null, 2))}</pre>`;
+}
+iniciar();
+</script>
+</body>
+</html>
