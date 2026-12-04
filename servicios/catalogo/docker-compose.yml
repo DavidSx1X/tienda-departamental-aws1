@@ -1,0 +1,62 @@
+# EC2 "catalogo" (subred privada) — MongoDB + Redis de caché + servicio de catálogo
+services:
+  mongo:
+    image: mongo:7
+    container_name: catalogo-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: catalogo
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodata:/data/db
+      - ./db/mongo-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis-cache:
+    image: redis:7-alpine
+    container_name: catalogo-redis-cache
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_CACHE_PASSWORD}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./redis/redis-cache.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_CACHE_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
+
+  api:
+    build: ./app
+    container_name: catalogo-api
+    restart: unless-stopped
+    environment:
+      MONGO_HOST: mongo
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      REDIS_HOST: redis-cache
+      REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
+      CACHE_TTL_PRODUCTO: ${CACHE_TTL_PRODUCTO:-600}
+      CACHE_TTL_LISTA: ${CACHE_TTL_LISTA:-120}
+      CACHE_TTL_RESENAS: ${CACHE_TTL_RESENAS:-300}
+      ORDENES_URL: ${ORDENES_URL}
+      ROOT_PATH: /api/catalogo
+    ports:
+      - "3001:3001"          # el Security Group sólo lo abre al gateway y al carrito
+    depends_on:
+      mongo: { condition: service_healthy }
+
+volumes:
+  mongodata:
