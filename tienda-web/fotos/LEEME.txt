@@ -1,0 +1,8 @@
+Coloca aquí las fotos de los productos con este nombre:
+  <SKU>-1.jpg  vista frontal
+  <SKU>-2.jpg  detalle
+  <SKU>-3.jpg  en uso / ambiente
+Ejemplo: TV-LG-43UR-1.jpg, TV-LG-43UR-2.jpg
+Después agrega el SKU con sus fotos en tienda-web/fotos.js.
+Usa fotos propias o con licencia que permita usarlas (por ejemplo Unsplash o Pexels).
+Si falta alguna, la tienda muestra la ilustración del producto.
