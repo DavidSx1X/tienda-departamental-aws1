@@ -1,11 +1,39 @@
+# --- Secretos: NUNCA se suben (cada servicio tiene su .env_example sin datos) ---
 .env
+.env.*
+*.env
+!.env_example
+!**/.env_example
 *.pem
 *.key
+*.ppk
+*.p12
+*.pfx
+id_rsa*
 infra/aws/salida_*.env
-node_modules/
-__pycache__/
-.venv/
-*.log
+credentials
+.aws/
 
+# --- Configuración local del panel (puede tener la IP propia) ---
+panel/config.json
+
+# --- Temporales y archivos generados ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+*.log
+*.tmp
+*.swp
 dump.rdb
 *.rdb
+*.aof
+appendonlydir/
+
+# --- Sistema operativo y editores ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

@@ -31,7 +31,16 @@ pruebas/
   ver_redis_carrito.sh          Muestra llaves, carrito y TTL en Redis sin exponer la contraseña
   verificar_bd.sh               Evidencia de cada base de datos (correr dentro de cada EC2)
   verificar_puertos_externos.sh Demuestra que sólo el 80 está expuesto (correr desde la laptop)
-  prueba_concurrencia_bd.sh     Dos compras simultáneas de la última pieza
+  prueba_concurrencia_bd.sh     Dos compras simultáneas de la última pieza (nivel PostgreSQL)
+  prueba_concurrencia_api.py    Dos compras simultáneas de la última pieza (nivel API)
+  rendimiento_cache.py          100 peticiones con y sin caché: promedio, mín, máx, p95 y gráfica
+panel/                          Página local para ejecutar las pruebas y consultar el modelado
+tienda-web/                     Interfaz de cliente tipo app (catálogo, carrito, pago simulado) sobre la API
+docs/
+  decisiones.md                 Qué dato vive en cada base, embeber o referenciar, caché y TTL
+  modelos/                      PostgreSQL, MongoDB ($jsonSchema e índices) y llaves de Redis
+  pruebas/                      Rendimiento, fallos y concurrencia: procedimiento y resultados
+  reporte_final.md              Reporte final del proyecto
 ```
 
 Documentación de cada API (Swagger): `http://<IP_GATEWAY>/api/<catalogo|carrito|ordenes>/docs`.
@@ -50,6 +59,20 @@ cp infra/ssh_config_ejemplo ~/.ssh/config   # reemplazar <IP_GATEWAY>
 # 3) Evidencia
 ssh ordenes '~/tienda-departamental/pruebas/verificar_bd.sh ordenes'
 ./pruebas/verificar_puertos_externos.sh <IP_GATEWAY>
+```
+
+## Pruebas y panel
+
+```bash
+# Desde CloudShell
+python3 ~/tienda-departamental/pruebas/rendimiento_cache.py --controlar-redis   # rendimiento con y sin caché
+~/tienda-departamental/pruebas/prueba_concurrencia_bd.sh                       # concurrencia en PostgreSQL
+python3 ~/tienda-departamental/pruebas/prueba_concurrencia_api.py              # concurrencia vía API
+~/tienda-departamental/pruebas/reiniciar_datos.sh                              # volver a los datos semilla
+
+# Desde la laptop (Python 3.8+, sin dependencias)
+python panel/servidor_panel.py          # abrir http://127.0.0.1:8080
+python tienda-web/servidor_tienda.py    # abrir http://127.0.0.1:8090
 ```
 
 > `desplegar_servicios.sh` copia el proyecto por SSH, así que no hace falta que el repositorio sea público.
